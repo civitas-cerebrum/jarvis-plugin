@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import sherpa from 'sherpa-onnx-node';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { createTtsEngine } from '../../src/pipeline/tts.js';
 import { createSttEngine } from '../../src/pipeline/stt.js';
 import { createAudioPlayback } from '../../src/audio/playback.js';
@@ -22,7 +23,7 @@ import { getModelPath } from '../../src/models/registry.js';
 
 const DATA_DIR =
   process.env.JARVIS_DATA ||
-  '/Users/Ay/.claude/plugins/data/jarvis-voice-jarvis-marketplace';
+  join(homedir(), '.claude', 'plugins', 'data', 'jarvis-voice-jarvis-marketplace');
 
 const logger = createLogger({
   level: LogLevel.DEBUG,

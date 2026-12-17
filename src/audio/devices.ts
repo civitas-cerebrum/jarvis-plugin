@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { Logger, ScopedLogger } from '../logging/logger.js';
+import { soxProbeCommand, SOX_INSTALL_HINT } from './sox.js';
 
 export interface AudioDevice {
   id: number;
@@ -14,10 +15,11 @@ export function listAudioDevices(logger: Logger): AudioDevice[] {
 
   log.info('enumerating audio devices');
 
-  // Verify SoX is available by running `rec --help`
+  // Verify SoX is available (`rec --help`, or `sox --version` on Windows)
   let soxAvailable = false;
+  const probe = soxProbeCommand();
   try {
-    execFileSync('rec', ['--help'], { stdio: 'pipe', timeout: 5000 });
+    execFileSync(probe.command, probe.args, { stdio: 'pipe', timeout: 5000 });
     soxAvailable = true;
   } catch (err: unknown) {
     // rec --help exits with non-zero but still prints help; check if it was
@@ -25,8 +27,8 @@ export function listAudioDevices(logger: Logger): AudioDevice[] {
     if (err instanceof Error && 'code' in err) {
       const spawnErr = err as NodeJS.ErrnoException;
       if (spawnErr.code === 'ENOENT') {
-        log.warn('SoX not found — rec command is not available on PATH');
-        log.warn('Install SoX: brew install sox');
+        log.warn(`SoX not found — ${probe.command} is not available on PATH`);
+        log.warn(SOX_INSTALL_HINT);
         return [];
       }
     }

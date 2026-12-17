@@ -3,6 +3,7 @@ import { writeFileSync, unlinkSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { Logger, ScopedLogger } from '../logging/logger.js';
+import { soxPlayCommand } from './sox.js';
 
 export interface PlaybackOptions {
   logger: Logger;
@@ -75,7 +76,8 @@ export function createAudioPlayback(options: PlaybackOptions): AudioPlayback {
           '-c', '1', '-r', String(sampleRate), tempFile,
         ];
 
-        proc = spawn('play', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+        const cmd = soxPlayCommand(args);
+        proc = spawn(cmd.command, cmd.args, { stdio: ['ignore', 'ignore', 'pipe'] });
 
         proc.stderr?.on('data', (chunk: Buffer) => {
           const msg = chunk.toString().trim();

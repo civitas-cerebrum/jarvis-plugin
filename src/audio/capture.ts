@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { Logger, ScopedLogger } from '../logging/logger.js';
+import { soxRecordCommand } from './sox.js';
 
 export interface CaptureOptions {
   logger: Logger;
@@ -59,7 +60,8 @@ export function createAudioCapture(options: CaptureOptions): AudioCapture {
     ];
 
     log.info('spawning rec process', { sampleRate });
-    proc = spawn('rec', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const cmd = soxRecordCommand(args);
+    proc = spawn(cmd.command, cmd.args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
     proc.stdout?.on('data', (chunk: Buffer) => {
       processStdout(chunk);

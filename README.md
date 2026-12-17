@@ -98,11 +98,16 @@ src/
 
 ### Prerequisites
 
-- **macOS** (CoreAudio required for mic capture)
+- **macOS** or **Windows** (Linux is untested)
 - **Node.js 18+**
 - **SoX** — audio capture and playback
   ```bash
+  # macOS
   brew install sox
+  ```
+  ```powershell
+  # Windows (reopen the terminal afterwards so PATH updates)
+  winget install ChrisBagwell.SoX
   ```
 
 ### Install as Claude Code Plugin
@@ -133,7 +138,15 @@ npm install
 npm run build
 npm test                           # 67 unit tests
 npx vitest run tests/acoustic/     # Acoustic loopback self-test (needs mic + speakers)
+node scripts/acoustic-loopback-test.js   # 9-check loopback script (needs models, mic + speakers)
 ```
+
+Set `JARVIS_DATA` to the plugin data folder if your models live somewhere other than
+`~/.claude/plugins/data/jarvis-voice-jarvis-marketplace`.
+
+The loopback checks that play audio through the speakers need a quiet microphone input and
+enough speaker volume for the mic to hear. A noisy or boosted input makes Whisper hear noise
+(for example "(explosion)") instead of speech.
 
 ## Stability Fixes
 
@@ -141,6 +154,8 @@ The plugin includes several reliability improvements discovered during developme
 
 - **File-based playback** — SoX `play` doesn't handle Node.js socketpair stdin correctly; writing PCM to temp files avoids truncated audio
 - **SoX rate effect** — macOS audio hardware doesn't support 16kHz capture natively; `rec` with the `rate` SoX effect downsamples from 48kHz
+- **Windows audio** — Windows SoX ships `sox.exe` without a usable `rec`/`play`, and `-d` fails with "no default audio device configured". The plugin runs `sox -t waveaudio default …` to record and `sox … -t waveaudio default` to play (see `src/audio/sox.ts`)
+- **Cross-platform session hook** — the SessionStart hook is a Node script (`scripts/session-start.mjs`) instead of POSIX shell one-liners
 - **Readline lifecycle** — MCP stdio server registers close/error handlers to prevent orphan processes
 - **EPIPE tolerance** — Process-level `uncaughtException` handler treats EPIPE as non-fatal
 - **Deferred speech processing** — `setImmediate` prevents native addon calls from blocking the event loop during MCP I/O

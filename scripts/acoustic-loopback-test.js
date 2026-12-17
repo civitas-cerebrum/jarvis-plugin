@@ -15,11 +15,13 @@ import sherpa from 'sherpa-onnx-node';
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
 
+const IS_WIN = process.platform === 'win32';
 const MDIR = process.env.JARVIS_DATA
-  || '/Users/Ay/.claude/plugins/data/jarvis-voice-jarvis-marketplace';
+  || join(homedir(), '.claude', 'plugins', 'data', 'jarvis-voice-jarvis-marketplace');
 const MODELS = join(MDIR, 'models');
-const RESULTS_DIR = '/tmp/jarvis-acoustic-tests';
+const RESULTS_DIR = join(tmpdir(), 'jarvis-acoustic-tests');
 
 mkdirSync(RESULTS_DIR, { recursive: true });
 
@@ -87,11 +89,12 @@ function playAndCapture(samples, sampleRate, captureDurationSec) {
 
     // Start recording FIRST
     const capturedChunks = [];
-    const rec = spawn('rec', [
+    const recArgs = [
       '-q', '-t', 'raw', '-b', '16', '-e', 'signed-integer',
       '-c', '1', '-r', String(sampleRate), '-',
       'trim', '0', String(captureDurationSec),
-    ]);
+    ];
+    const rec = IS_WIN ? spawn('sox', ['-t', 'waveaudio', 'default', ...recArgs]) : spawn('rec', recArgs);
 
     rec.stdout.on('data', (chunk) => {
       capturedChunks.push(chunk);
@@ -101,7 +104,9 @@ function playAndCapture(samples, sampleRate, captureDurationSec) {
 
     // Start playback after 200ms (let mic warm up)
     setTimeout(() => {
-      const play = spawn('play', ['-q', wavPath]);
+      const play = IS_WIN
+        ? spawn('sox', ['-q', wavPath, '-t', 'waveaudio', 'default'])
+        : spawn('play', ['-q', wavPath]);
       play.on('error', (err) => log(`play warning: ${err.message}`));
     }, 200);
 
@@ -136,7 +141,12 @@ function extractEmbedding(samples, sampleRate) {
 // Helper: run VAD on audio
 function runVad(samples) {
   vad.reset();
-  vad.acceptWaveform(samples);
+  // Feed in Silero-sized windows (512 samples @16kHz), as the live pipeline does.
+  // Passing the whole buffer at once makes the VAD return a bogus trailing segment.
+  const WINDOW = 512;
+  for (let i = 0; i < samples.length; i += WINDOW) {
+    vad.acceptWaveform(samples.subarray(i, Math.min(i + WINDOW, samples.length)));
+  }
   vad.flush();
   const segments = [];
   while (!vad.isEmpty()) {

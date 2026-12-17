@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { join } from "node:path";
 import {
   MODEL_REGISTRY,
   getModelPath,
@@ -31,7 +32,7 @@ describe("MODEL_REGISTRY", () => {
 describe("getModelPath", () => {
   it("returns correct path", () => {
     const result = getModelPath("/data", "whisper-small");
-    expect(result).toBe("/data/models/whisper-small");
+    expect(result).toBe(join("/data", "models", "whisper-small"));
   });
 });
 
